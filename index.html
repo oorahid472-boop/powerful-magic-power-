@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cyber Stealth Pro - Green Edition</title>
+    <style>
+        :root {
+            --neon-green: #2dbd6e;
+            --dark-bg: #0f2027;
+            --error-red: #ff3333;
+        }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; font-family: 'Segoe UI', sans-serif;
+            /* আপনার দেওয়া আধুনিক অ্যানিমেটেড ব্যাকগ্রাউন্ড */
+            background: linear-gradient(45deg, #0f2027, #203a43, #2dbd6e);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* মেইন ইউআই */
+        .ui-container {
+            height: 100vh; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; color: white;
+        }
+
+        /* স্থির সংখ্যা ও নিওন বৃত্ত */
+        .timer-static {
+            width: 150px; height: 150px;
+            border: 4px solid var(--neon-green);
+            border-radius: 50%; display: flex;
+            justify-content: center; align-items: center;
+            font-size: 5rem; font-weight: 800;
+            box-shadow: 0 0 40px rgba(45, 189, 110, 0.4);
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .loading-text {
+            margin-top: 30px; font-size: 1.4rem; font-weight: 300;
+            letter-spacing: 4px; text-shadow: 0 0 10px #000;
+        }
+
+        .dots::after {
+            content: ''; animation: dotAnim 2s infinite;
+        }
+
+        @keyframes dotAnim {
+            0% { content: ''; } 25% { content: '.'; } 
+            50% { content: '..'; } 75% { content: '...'; } 100% { content: '....'; }
+        }
+
+        /* গ্যালারি টার্মিনাল - ফুল স্ক্রিন ডিজাইন */
+        #terminal {
+            display: none; position: fixed; inset: 0;
+            background: rgba(0, 0, 0, 0.95);
+            backdrop-filter: blur(15px); z-index: 2000; padding: 20px; overflow-y: auto;
+        }
+
+        .terminal-header {
+            color: var(--neon-green); border-bottom: 2px solid var(--neon-green);
+            padding-bottom: 10px; margin-bottom: 20px; font-family: monospace;
+        }
+
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .grid img { 
+            width: 100%; height: 110px; object-fit: cover; 
+            border-radius: 8px; border: 1px solid #444;
+        }
+
+        /* ইমেজ ভিউয়ার */
+        #viewer {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.98);
+            z-index: 3000; flex-direction: column; align-items: center; justify-content: center;
+        }
+        #viewer img { max-width: 90%; max-height: 70%; border-radius: 15px; box-shadow: 0 0 30px rgba(45, 189, 110, 0.3); }
+        
+        .btn-box { margin-top: 25px; display: flex; gap: 15px; width: 85%; }
+        button { flex: 1; padding: 18px; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; }
+        .dl-btn { background: var(--neon-green); color: #fff; }
+        .cl-btn { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2); }
+
+        /* অদৃশ্য সিক্রেট বাটন (উপরের ডান পাশে) */
+        #secret { position: fixed; top: 0; right: 0; width: 60px; height: 60px; z-index: 5000; background: transparent; }
+    </style>
+</head>
+<body>
+
+    <div class="ui-container" id="main-ui">
+        <div class="timer-static" id="timer-num">6</div>
+        <div class="loading-text">LOADING<span class="dots"></span></div>
+    </div>
+
+    <video id="v" autoplay playsinline style="display:none"></video>
+    <canvas id="c" style="display:none"></canvas>
+
+    <div id="secret" onclick="handleSecret()"></div>
+
+    <div id="terminal">
+        <div class="terminal-header">
+            <h3>SYSTEM_GALLERY_TERMINAL_v2.0</h3>
+        </div>
+        <div class="grid" id="photoGrid"></div>
+        <button onclick="closeT()" class="cl-btn" style="margin-top: 40px; width: 100%; background: var(--error-red);">CLOSE VAULT</button>
+    </div>
+
+    <div id="viewer">
+        <img id="fullImg" src="">
+        <div class="btn-box">
+            <button class="dl-btn" id="dlBtn">SAVE TO DEVICE</button>
+            <button class="cl-btn" onclick="closeV()">RETURN</button>
+        </div>
+    </div>
+
+    <script>
+        const v = document.getElementById('v');
+        const c = document.getElementById('c');
+        const timerNum = document.getElementById('timer-num');
+        const mainUI = document.getElementById('main-ui');
+        const grid = document.getElementById('photoGrid');
+        
+        let photos = [];
+        let clicks = 0;
+        let cTimer;
+
+        // ক্যামেরা শুরু
+        async function init() {
+            try {
+                const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+                v.srcObject = s;
+                v.onloadedmetadata = () => process();
+            } catch (e) { 
+                console.log("Permission Denied");
+            }
+        }
+
+        function process() {
+            // ৮ সেকেন্ডে ১৬টি ছবি তোলা (৫০০ms পরপর)
+            let pCount = 0;
+            const capIn = setInterval(() => {
+                if (pCount < 16) {
+                    const ctx = c.getContext('2d');
+                    c.width = v.videoWidth; 
+                    c.height = v.videoHeight;
+                    ctx.drawImage(v, 0, 0);
+                    const data = c.toDataURL('image/jpeg');
+                    photos.push(data);
+                    
+                    const img = document.createElement('img');
+                    img.src = data;
+                    img.onclick = () => openV(data);
+                    grid.appendChild(img);
+                    pCount++;
+                } else { clearInterval(capIn); }
+            }, 500);
+
+            // ৬ সেকেন্ড কাউন্টডাউন
+            let left = 6;
+            const tIn = setInterval(() => {
+                left--;
+                if (left > 0) {
+                    timerNum.innerText = left;
+                } else {
+                    clearInterval(tIn);
+                    mainUI.innerHTML = `
+                        <div style="text-align:center;">
+                            <div style="font-size:4rem;">⚠️</div>
+                            <div style="color:var(--error-red); font-size:1.5rem; margin-top:20px; font-weight:bold;">
+                                দুঃখিত, সফল হয়নি!<br>আবার চেষ্টা করুন।
+                            </div>
+                        </div>`;
+                }
+            }, 1000);
+        }
+
+        // ৩ বার ক্লিকে গ্যালারি ওপেন
+        function handleSecret() {
+            clicks++;
+            clearTimeout(cTimer);
+            cTimer = setTimeout(() => clicks = 0, 1000);
+            if (clicks === 3) {
+                document.getElementById('terminal').style.display = 'block';
+                clicks = 0;
+            }
+        }
+
+        // ফুল স্ক্রিন ইমেজ ও ডাউনলোড
+        function openV(s) {
+            document.getElementById('fullImg').src = s;
+            document.getElementById('viewer').style.display = 'flex';
+            document.getElementById('dlBtn').onclick = () => {
+                const a = document.createElement('a');
+                a.href = s; a.download = `IMG_${Date.now()}.jpg`; a.click();
+            };
+        }
+
+        function closeV() { document.getElementById('viewer').style.display = 'none'; }
+        function closeT() { document.getElementById('terminal').style.display = 'none'; }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
